@@ -1,0 +1,43 @@
+{
+  "events": {
+    "110000": {
+      "province": "北京市",
+      "adcode": "110000",
+      "articles": [
+        {
+          "title": "示例事件：北京测试条目",
+          "date": "1964-00-00",
+          "summary": "这是仓库示例数据。请在复制为 data.json 后按需替换为你的真实内容。",
+          "image": "",
+          "imageCaption": "",
+          "coordinate": [
+            116.4,
+            39.9
+          ]
+        }
+      ]
+    },
+    "310000": {
+      "province": "上海市",
+      "adcode": "310000",
+      "articles": []
+    },
+    "420000": {
+      "province": "湖北省",
+      "adcode": "420000",
+      "articles": [
+        {
+          "title": "示例事件：湖北测试条目",
+          "date": "2026-03-10",
+          "summary": "可在 articles 数组中添加多篇事件；省份热力值由文章数量决定。",
+          "image": "",
+          "imageCaption": "",
+          "coordinate": [
+            114.3,
+            30.6
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,999 @@
+/* ============================================================
+   中国事件地图 · 新闻纪实风  —  style.css
+   重构版：Click 交互 + 左侧悬空透明省份地图
+   ============================================================ */
+
+/* ---------- CSS Variables ---------- */
+:root {
+  --bg-primary:     #f4f1eb;
+  --bg-secondary:   #eae6de;
+  --bg-panel:       #fffdf8;
+  --bg-dark:        #2c2c2c;
+
+  --text-primary:   #1a1a1a;
+  --text-secondary: #555555;
+  --text-muted:     #999999;
+
+  --map-fill:       #c9d6c3;
+  --map-fill-hover: #8fa888;
+  --map-border:     #8a8a7a;
+  --map-emphasis:   #4a6741;
+
+  --accent:         #6b7c5e;
+  --accent-dark:    #3d4a35;
+  --rule-color:     #1a1a1a;
+
+  --transition-panel: 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+  --transition-fade:  0.4s ease;
+}
+
+/* ---------- Reset & Base ---------- */
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+/* ---------- Masthead ---------- */
+.masthead {
+  padding: 12px 40px 0;
+  user-select: none;
+  position: relative;
+  z-index: 20;
+}
+
+.masthead-rule {
+  height: 2px;
+  background: var(--rule-color);
+  position: relative;
+}
+
+.masthead-rule::after {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--rule-color);
+}
+
+.masthead-inner {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 14px 0 12px;
+}
+
+.masthead-title {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 700;
+  font-size: 1.75rem;
+  letter-spacing: 0.25em;
+  color: var(--text-primary);
+}
+
+.masthead-date {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+}
+
+.masthead-edition {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+/* ---------- App Container ---------- */
+.app-container {
+  flex: 1;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  margin: 0 40px;
+  border-left: 1px solid #d5d0c8;
+  border-right: 1px solid #d5d0c8;
+}
+
+/* ---------- Center Map Section ---------- */
+.map-section {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 75vh;
+}
+
+.map-container {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  will-change: filter, opacity;
+  transition: filter var(--transition-fade), opacity var(--transition-fade);
+}
+
+/* 模糊态 */
+.map-container.blurred {
+  filter: blur(4px) saturate(0.5) brightness(0.85);
+  opacity: 0.40;
+}
+
+/* 遮罩层 — 激活时可接收点击（用于关闭面板） */
+.map-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(26, 26, 26, 0);
+  z-index: 2;
+  pointer-events: none;
+  transition: background var(--transition-fade);
+}
+
+.map-overlay.active {
+  background: rgba(26, 26, 26, 0.22);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* 底部提示 */
+.map-hint {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  letter-spacing: 0.1em;
+  opacity: 1;
+  transition: opacity var(--transition-fade);
+  pointer-events: none;
+}
+
+.map-hint.hidden {
+  opacity: 0;
+}
+
+/* ============================================================
+   左侧面板 — 悬空透明省份地图
+   ============================================================ */
+.panel-left {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 10;
+
+  /* 核心：完全透明，无边框无阴影 */
+  background: transparent;
+  border: none;
+  box-shadow: none;
+
+  /* Flex 居中放大地图 */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 32px;
+
+  /* 隐藏态 → 缩小+透明 */
+  transform: scale(0.78);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;             /* 透明区域不拦截点击 → 穿透到 overlay 实现关闭 */
+
+  will-change: transform, opacity;
+  transition:
+    transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity   0.45s ease,
+    visibility 0s linear 0.55s;
+}
+
+.panel-left.visible {
+  transform: scale(1);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: none;             /* 保持穿透 */
+  transition:
+    transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity   0.45s ease,
+    visibility 0s linear 0s;
+}
+
+/* 省份名浮标 */
+.panel-province-name {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 700;
+  font-size: 1.6rem;
+  letter-spacing: 0.18em;
+  color: var(--accent-dark);
+  text-align: center;
+  margin-bottom: 8px;
+  padding: 6px 28px;
+  background: rgba(255, 253, 248, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-radius: 4px;
+  pointer-events: auto;             /* 标签本身吸收点击，防止误关 */
+  user-select: none;
+}
+
+/* 省份放大地图容器 */
+.province-map-wrapper {
+  width: 88%;
+  height: 70%;
+  max-width: 520px;
+  max-height: 480px;
+
+  /* 完全透明，无边框 */
+  background: transparent;
+  border: none;
+  box-shadow: none;
+
+  pointer-events: auto;             /* 地图区域吸收点击，防止误关 */
+}
+
+/* ============================================================
+   右侧面板 — 新闻排版卡片
+   ============================================================ */
+.panel-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 420px;
+  z-index: 12;
+  background: var(--bg-panel);
+  border-left: 1px solid #d5d0c8;
+
+  transform: translateX(100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  will-change: transform, opacity;
+  transition:
+    transform var(--transition-panel),
+    opacity   var(--transition-panel),
+    visibility 0s linear var(--transition-panel);
+}
+
+.panel-right.visible {
+  transform: translateX(0);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  box-shadow: -6px 0 32px rgba(0, 0, 0, 0.08);
+  transition:
+    transform var(--transition-panel),
+    opacity   var(--transition-panel),
+    visibility 0s linear 0s;
+}
+
+.panel-right::-webkit-scrollbar {
+  width: 4px;
+}
+.panel-right::-webkit-scrollbar-thumb {
+  background: #c4bfb4;
+  border-radius: 2px;
+}
+
+.panel-inner {
+  padding: 52px 28px 32px;          /* 顶部留空给关闭按钮 */
+  scroll-behavior: smooth;
+}
+
+/* ---------- 关闭按钮 ---------- */
+.panel-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 253, 248, 0.88);
+  border: 1px solid #d5d0c8;
+  border-radius: 50%;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.panel-close-btn:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-color: #aaa59c;
+  transform: scale(1.08);
+}
+
+.panel-close-btn:active {
+  transform: scale(0.95);
+}
+
+/* ---------- 文章卡片（右侧面板） ---------- */
+.article-card {
+  margin-bottom: 36px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid #e0dbd2;
+}
+
+.article-card.highlight {
+  animation: highlight-flash 2s ease;
+}
+
+@keyframes highlight-flash {
+  0% {
+    background: rgba(200, 74, 51, 0.20);
+    box-shadow: inset 0 0 0 1px rgba(200, 74, 51, 0.28);
+  }
+  45% {
+    background: rgba(200, 74, 51, 0.10);
+    box-shadow: inset 0 0 0 1px rgba(200, 74, 51, 0.18);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgba(200, 74, 51, 0);
+  }
+}
+
+.article-card:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+}
+
+.article-date {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.article-title {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 700;
+  font-size: 1.12rem;
+  line-height: 1.65;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+  letter-spacing: 0.04em;
+}
+
+.article-image-wrapper {
+  position: relative;
+  margin-bottom: 14px;
+  background: #e8e4dc;
+  border: 1px solid #d5d0c8;
+  padding: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.article-image-wrapper img {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: saturate(0.85) contrast(1.04);
+  transition: filter 0.3s ease;
+}
+
+.article-image-wrapper:hover img {
+  filter: saturate(1) contrast(1);
+}
+
+.article-image-caption {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-align: center;
+  padding-top: 6px;
+  letter-spacing: 0.06em;
+  font-style: italic;
+}
+
+.article-summary {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.88rem;
+  line-height: 1.95;
+  color: var(--text-secondary);
+  text-align: justify;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 右侧面板头部 ---------- */
+.panel-right-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 24px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--rule-color);
+}
+
+.panel-right-title {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.panel-right-label {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+}
+
+/* ---------- 缺省状态 ---------- */
+.no-data {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  min-height: 300px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.no-data-icon {
+  font-size: 2.8rem;
+  margin-bottom: 16px;
+  opacity: 0.4;
+}
+
+.no-data-text {
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+}
+
+.no-data-sub {
+  font-size: 0.75rem;
+  margin-top: 6px;
+  color: #bbb;
+}
+
+/* ---------- Footer ---------- */
+.app-footer {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  padding: 14px 40px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.06em;
+  border-top: 1px solid #d5d0c8;
+  margin: 0 40px;
+  position: relative;
+  z-index: 20;
+}
+
+/* ---------- Loading Spinner ---------- */
+.loading-spinner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+}
+
+.loading-spinner::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  border: 2px solid #d5d0c8;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-right: 10px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ============================================================
+   数据管理 CMS 相关样式
+   ============================================================ */
+
+/* 浮动按钮 */
+.data-manager-btn {
+  position: fixed;
+  bottom: 32px;
+  right: 32px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--accent);
+  color: white;
+  border-radius: 24px;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s ease;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.data-manager-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+  background: var(--accent-dark);
+}
+
+.data-manager-btn:active {
+  transform: translateY(0);
+}
+
+.data-manager-icon {
+  font-size: 1.1rem;
+}
+
+/* 数据管理面板 */
+.data-manager-panel {
+  position: fixed;
+  bottom: 100px;
+  right: 32px;
+  z-index: 99;
+  width: 360px;
+  background: var(--bg-panel);
+  border: 1px solid #d5d0c8;
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+  display: none;
+  flex-direction: column;
+  animation: slideUp 0.3s ease;
+}
+
+.data-manager-panel.visible {
+  display: flex;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.data-manager-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid #e0dbd2;
+}
+
+.data-manager-header h3 {
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--accent-dark);
+  margin: 0;
+}
+
+.data-manager-close {
+  background: none;
+  border: none;
+  font-size: 1.3rem;
+  color: #999;
+  cursor: pointer;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+
+.data-manager-close:hover {
+  color: var(--text-primary);
+}
+
+.data-manager-content {
+  padding: 16px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.data-manager-status {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.data-manager-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cms-select {
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 10px;
+  background: #fffdf8;
+  border: 1px solid #d5d0c8;
+  border-radius: 4px;
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 0.8rem;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cms-select:focus {
+  border-color: #8fa888;
+  box-shadow: 0 0 0 2px rgba(143, 168, 136, 0.18);
+}
+
+.data-manager-time-config {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #e0dbd2;
+  border-radius: 6px;
+  background: rgba(244, 241, 235, 0.55);
+}
+
+.time-config-title {
+  font-size: 0.74rem;
+  color: var(--accent-dark);
+  letter-spacing: 0.06em;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.time-config-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.time-config-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.time-config-item span {
+  flex: 0 0 118px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+}
+
+.time-config-input {
+  flex: 1;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid #d5d0c8;
+  border-radius: 4px;
+  background: #fffdf8;
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-family: 'Noto Sans SC', sans-serif;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.time-config-input:focus {
+  border-color: #8fa888;
+  box-shadow: 0 0 0 2px rgba(143, 168, 136, 0.18);
+}
+
+.time-config-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  padding-top: 4px;
+  user-select: none;
+  cursor: pointer;
+}
+
+.time-config-toggle input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: #8fa888;
+  cursor: pointer;
+}
+
+.time-config-toggle span {
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+}
+
+.data-manager-action-btn {
+  padding: 10px 14px;
+  border: 1px solid #d5d0c8;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  font-family: 'Noto Sans SC', sans-serif;
+}
+
+.data-manager-action-btn:hover {
+  border-color: #a8a89e;
+  background: #e0dbd2;
+}
+
+.data-manager-action-btn:active {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: #e8e4dc;
+  border-color: #c4bfb4;
+}
+
+.btn-primary:hover {
+  background: #ddd8ce;
+}
+
+.btn-success {
+  background: #d4e8d4;
+  border-color: #8fa888;
+  color: #2d5a2d;
+}
+
+.btn-success:hover {
+  background: #c4dcc4;
+}
+
+.btn-danger {
+  background: #ffddd9;
+  border-color: #e8a8a0;
+  color: #6b2620;
+}
+
+.btn-danger:hover {
+  background: #ffcccc;
+}
+
+.data-manager-info {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e0dbd2;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+/* ============================================================
+   编辑模式：表单控件样式
+   ============================================================ */
+
+/* 编辑模式下的输入框 */
+.cms-input {
+  width: 100%;
+  padding: 6px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #d5d0c8;
+  font-family: 'Noto Sans SC', sans-serif;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  transition: border-color 0.2s ease;
+  outline: none;
+}
+
+.cms-input:focus {
+  border-bottom-color: var(--accent-dark);
+  box-shadow: 0 1px 0 0 var(--accent-dark);
+}
+
+/* 编辑模式下的 textarea */
+.cms-textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 8px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #d5d0c8;
+  font-family: 'Noto Serif SC', serif;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  resize: vertical;
+  transition: border-color 0.2s ease;
+  outline: none;
+}
+
+.cms-textarea:focus {
+  border-bottom-color: var(--accent-dark);
+  box-shadow: 0 1px 0 0 var(--accent-dark);
+}
+
+/* 编辑模式下的文章卡片 */
+.article-card.edit-mode {
+  position: relative;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  border-bottom: 1px dashed #e0dbd2;
+}
+
+.article-card.edit-mode .article-field-group {
+  margin-bottom: 14px;
+}
+
+.article-card.edit-mode .article-field-label {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.article-card.edit-mode .cms-input,
+.article-card.edit-mode .cms-textarea {
+  margin-bottom: 8px;
+}
+
+/* 删除文章按钮 */
+.article-delete-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: #ffddd9;
+  border: 1px solid #e8a8a0;
+  color: #6b2620;
+  padding: 5px 10px;
+  border-radius: 3px;
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.article-delete-btn:hover {
+  background: #ffcccc;
+  border-color: #d08080;
+}
+
+/* 新增文章按钮 */
+.add-article-btn {
+  width: 100%;
+  padding: 12px;
+  margin-top: 16px;
+  background: #e8f0e8;
+  border: 1px dashed #8fa888;
+  color: #2d5a2d;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.add-article-btn:hover {
+  background: #dce8dc;
+  border-color: #7a9570;
+}
+
+/* 初始化省份按钮 */
+.init-province-btn {
+  width: 100%;
+  margin-top: 20px;
+  padding: 16px;
+  background: #e8f0e8;
+  border: 1px solid #8fa888;
+  color: #2d5a2d;
+  border-radius: 4px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.init-province-btn:hover {
+  background: #dce8dc;
+  border-color: #7a9570;
+}
+
+/* Toast 通知 */
+.toast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%) translateY(120px);
+  background: rgba(26, 26, 26, 0.92);
+  color: white;
+  padding: 14px 24px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s ease;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+
+/* 编辑模式指示 */
+.edit-mode-badge {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 25;
+  background: #8fa888;
+  color: white;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1280px) {
+  .panel-right { width: 360px; }
+  .data-manager-btn { bottom: 24px; right: 24px; }
+  .data-manager-panel { width: 320px; right: 24px; bottom: 90px; }
+}
+
+@media (max-width: 960px) {
+  .app-container { margin: 0 16px; }
+  .masthead { padding: 10px 16px 0; }
+  .panel-right { width: 320px; }
+  .panel-left  { width: 55%; }
+  .province-map-wrapper { max-height: 380px; }
+  .data-manager-btn { bottom: 16px; right: 16px; font-size: 0.75rem; padding: 8px 14px; }
+  .data-manager-panel { width: calc(100vw - 32px); max-width: 320px; }
+}
